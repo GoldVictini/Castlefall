@@ -10,4 +10,4 @@
 //
 // Then set ALLOWED_ORIGIN in web/wrangler.jsonc to https://<user>.github.io
 // and redeploy the Worker, or the browser will block the cross-origin calls.
-window.CASTLEFALL_API = "https://castlefall.goldvictini.workers.dev";
+window.CASTLEFALL_API = "";
