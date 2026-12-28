@@ -4,10 +4,12 @@
   "main": "src/index.js",
   "compatibility_date": "2026-01-01",
 
-  // Serves public/index.html for non-/api paths, so the page and the API
-  // share one origin and there is no CORS to configure.
+  // Serves ../docs/index.html for non-/api paths, so the page and the API
+  // share one origin and there is no CORS to configure. The same folder is
+  // what GitHub Pages publishes (Settings -> Pages -> main -> /docs), so
+  // there is only ever one copy of the page.
   "assets": {
-    "directory": "./public",
+    "directory": "../docs",
     "binding": "ASSETS"
   },
 

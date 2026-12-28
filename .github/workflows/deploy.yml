@@ -1,13 +1,21 @@
-# Optional: deploy to Cloudflare on every push to main.
+# Runs the tests on every push, and deploys the Worker if a Cloudflare API
+# token is configured.
 #
-# Setup, once:
+# Until you add the token this workflow still runs and passes — the deploy
+# step is skipped rather than failed, so a red X always means a real problem.
+#
+# To enable deploying:
 #   1. Cloudflare dashboard -> My Profile -> API Tokens -> Create Token
-#      -> use the "Edit Cloudflare Workers" template.
+#      -> "Edit Cloudflare Workers" template.
 #   2. GitHub repo -> Settings -> Secrets and variables -> Actions
-#      -> New repository secret -> name CLOUDFLARE_API_TOKEN, paste the token.
+#      -> New repository secret -> CLOUDFLARE_API_TOKEN
 #
 # HOST_KEY and JOIN_CODE are Worker secrets, not GitHub secrets. Set them once
-# with `npx wrangler secret put HOST_KEY`; deploys do not overwrite them.
+# with `npx wrangler secret put HOST_KEY`; deploys never overwrite them.
+#
+# The page itself is published by GitHub Pages straight from docs/ on main
+# (Settings -> Pages -> Deploy from a branch -> main -> /docs). No workflow is
+# involved in that.
 name: Deploy
 
 on:
@@ -16,18 +24,38 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - run: npm ci
         working-directory: web
+
       - run: npm test
         working-directory: web
-      - uses: cloudflare/wrangler-action@v3
+
+      - name: Is a Cloudflare token configured?
+        id: guard
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set, so the Worker was not deployed. Tests still ran."
+          fi
+
+      - name: Deploy the Worker
+        if: steps.guard.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: web

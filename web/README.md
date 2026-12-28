@@ -16,13 +16,18 @@ words and no private words until the host presses Reveal.
 ## Layout
 
 ```
+docs/
+  index.html         the page every player loads
+  config.js          points the page at the API (blank = same origin)
 web/
-  wrangler.jsonc     config: one Durable Object, static assets from public/
+  wrangler.jsonc     config: one Durable Object, static assets from ../docs
   src/index.js       the Worker + the Game durable object (all game logic)
   src/wordbank.js    generated from ../wordbank1.txt — do not edit by hand
-  public/index.html  the page every player loads
   test/              deal invariants + end-to-end API tests
 ```
+
+`docs/` is both what the Worker serves and what GitHub Pages publishes, so
+there is only ever one copy of the page.
 
 The page and the API are served from the same Worker, so there is one URL and
 no CORS to configure.
@@ -114,18 +119,24 @@ Optional — the Worker already serves the page, and that needs no CORS. Use
 Pages if you prefer the `<user>.github.io/Castlefall` URL.
 
 **Pages cannot replace the Worker.** Pages is static: it cannot deal, cannot
-hold the game state, and cannot keep hands secret. The Worker stays; Pages just
-serves the HTML.
+hold the game state, and cannot keep hands secret. The Worker stays; Pages
+only serves the HTML.
 
 1. Deploy the Worker first and note its URL.
-2. Repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
-3. Repo → Settings → Secrets and variables → Actions → **Variables** tab → new
-   repository variable `WORKER_URL`, e.g.
-   `https://castlefall.your-subdomain.workers.dev`.
-4. Set `ALLOWED_ORIGIN` in `wrangler.jsonc` to your Pages origin
+2. Put that URL in `docs/config.js`:
+   `window.CASTLEFALL_API = "https://castlefall.your-subdomain.workers.dev";`
+3. Set `ALLOWED_ORIGIN` in `web/wrangler.jsonc` to your Pages origin
    (`https://<user>.github.io`), then `npx wrangler deploy` again.
-5. Push to `main`. The Pages workflow publishes `public/`, writing `config.js`
-   from `WORKER_URL`.
+4. Commit and push.
+5. Repo → Settings → Pages → Build and deployment → Deploy from a branch →
+   branch `main`, folder **`/docs`**.
+
+No workflow is involved: Pages serves `docs/` off `main` directly.
+
+Note that step 2 also affects the Worker-served copy, which will then use the
+absolute URL instead of its own origin. That still works; it just means
+editing `config.js` if you ever rename the Worker. Leave `config.js` blank if
+you are not using Pages.
 
 `ALLOWED_ORIGIN` restricts which site may call the API from a browser, over
 both fetch and the websocket. Leave it empty to allow any origin.
