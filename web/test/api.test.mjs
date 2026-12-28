@@ -225,6 +225,17 @@ console.log('\n=== CORS (needed only when the page is on GitHub Pages) ===');
   ok(!plain.headers.get('access-control-allow-origin'),
      'same-origin request gets no CORS header (nothing to allow)');
 
+  // Regression: a browser sends Origin on same-origin POSTs. The page this
+  // Worker serves must keep working even when ALLOWED_ORIGIN names another host.
+  const selfOrigin = new URL(BASE).origin;
+  const selfPost = await fetch(BASE + '/api/claim', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: selfOrigin, 'x-device': 'same-origin-probe' },
+    body: JSON.stringify({ name: 'NOPE', device: 'same-origin-probe' }),
+  });
+  ok(selfPost.status !== 403,
+     'same-origin POST is not blocked by ALLOWED_ORIGIN (got ' + selfPost.status + ', 400 expected for a bogus name)');
+
   if (process.env.EXPECT_ORIGIN_LOCKED) {
     const bad = await fetch(BASE + '/api/state', { headers: { origin: 'https://evil.example' } });
     ok(bad.status === 403, 'a non-allowlisted origin is refused (got ' + bad.status + ')');

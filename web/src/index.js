@@ -278,7 +278,11 @@ export class Game {
  */
 function corsHeaders(req, env) {
   const origin = req.headers.get('origin');
-  if (!origin) return {};                       // same-origin or curl: nothing to add
+  if (!origin) return {};                       // curl, or a same-origin GET
+  // Browsers attach Origin to same-origin POSTs too, so compare against our
+  // own origin first: the page this Worker serves must never be shut out by
+  // an ALLOWED_ORIGIN that names some other host.
+  if (origin === new URL(req.url).origin) return {};
   const allowed = (env.ALLOWED_ORIGIN || '').trim();
   if (allowed && allowed !== '*' && origin !== allowed) return null;
   return {

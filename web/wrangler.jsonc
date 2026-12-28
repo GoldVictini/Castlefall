@@ -26,7 +26,7 @@
   // that origin, e.g. "https://goldvictini.github.io", to restrict which site
   // may call this API from a browser. Empty = allow any origin.
   "vars": {
-    "ALLOWED_ORIGIN": ""
+    "ALLOWED_ORIGIN": "https://goldvictini.github.io"
   },
 
   "observability": { "enabled": true }
