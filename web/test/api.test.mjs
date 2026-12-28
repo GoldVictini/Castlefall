@@ -196,5 +196,44 @@ console.log('\n=== static asset served from the same origin ===');
   ok(!html.includes('WORDBANK'), 'the page does NOT ship the wordbank (it lives on the server)');
 }
 
+console.log('\n=== CORS (needed only when the page is on GitHub Pages) ===');
+{
+  const PAGES = 'https://goldvictini.github.io';
+
+  const pre = await fetch(BASE + '/api/state', {
+    method: 'OPTIONS',
+    headers: {
+      origin: PAGES,
+      'access-control-request-method': 'POST',
+      'access-control-request-headers': 'content-type,x-device',
+    },
+  });
+  ok(pre.status === 204, 'preflight returns 204 (got ' + pre.status + ')');
+  const allowHdrs = (pre.headers.get('access-control-allow-headers') || '').toLowerCase();
+  ok(allowHdrs.includes('x-device'), 'preflight allows x-device');
+  ok(allowHdrs.includes('x-host-key'), 'preflight allows x-host-key');
+  ok(allowHdrs.includes('x-join-code'), 'preflight allows x-join-code');
+
+  const res = await fetch(BASE + '/api/state', { headers: { origin: PAGES } });
+  const allowOrigin = res.headers.get('access-control-allow-origin');
+  ok(res.status === 200, 'cross-origin GET succeeds');
+  ok(allowOrigin === PAGES || allowOrigin === '*',
+     'response carries access-control-allow-origin (got ' + allowOrigin + ')');
+  ok((res.headers.get('vary') || '').includes('Origin'), 'response varies on Origin');
+
+  const plain = await fetch(BASE + '/api/state');
+  ok(!plain.headers.get('access-control-allow-origin'),
+     'same-origin request gets no CORS header (nothing to allow)');
+
+  if (process.env.EXPECT_ORIGIN_LOCKED) {
+    const bad = await fetch(BASE + '/api/state', { headers: { origin: 'https://evil.example' } });
+    ok(bad.status === 403, 'a non-allowlisted origin is refused (got ' + bad.status + ')');
+    const good = await fetch(BASE + '/api/state', { headers: { origin: process.env.EXPECT_ORIGIN_LOCKED } });
+    ok(good.status === 200, 'the allowlisted origin still works');
+    ok(good.headers.get('access-control-allow-origin') === process.env.EXPECT_ORIGIN_LOCKED,
+       'allow-origin echoes exactly the allowlisted origin');
+  }
+}
+
 console.log(fails === 0 ? '\nALL API TESTS PASSED' : '\n' + fails + ' FAILURES');
 process.exit(fails ? 1 : 0);

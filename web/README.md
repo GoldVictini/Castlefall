@@ -108,14 +108,31 @@ The wordbank lives on the server, so the page never ships it.
 Words are shown unlabelled and in random order, so you do not know which of
 yours is the team word. The server enforces the minimums.
 
-## Hosting the page on GitHub Pages instead
+## Hosting the page on GitHub Pages
 
-Not necessary — the Worker already serves it. If you want Pages anyway, add
-`Access-Control-Allow-Origin` to the API responses and point the page at the
-Worker by replacing the `'/api'` prefix in `public/index.html` with the full
-Worker URL. Note that [GitHub Pages on a free account requires a public
+Optional — the Worker already serves the page, and that needs no CORS. Use
+Pages if you prefer the `<user>.github.io/Castlefall` URL.
+
+**Pages cannot replace the Worker.** Pages is static: it cannot deal, cannot
+hold the game state, and cannot keep hands secret. The Worker stays; Pages just
+serves the HTML.
+
+1. Deploy the Worker first and note its URL.
+2. Repo → Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+3. Repo → Settings → Secrets and variables → Actions → **Variables** tab → new
+   repository variable `WORKER_URL`, e.g.
+   `https://castlefall.your-subdomain.workers.dev`.
+4. Set `ALLOWED_ORIGIN` in `wrangler.jsonc` to your Pages origin
+   (`https://<user>.github.io`), then `npx wrangler deploy` again.
+5. Push to `main`. The Pages workflow publishes `public/`, writing `config.js`
+   from `WORKER_URL`.
+
+`ALLOWED_ORIGIN` restricts which site may call the API from a browser, over
+both fetch and the websocket. Leave it empty to allow any origin.
+
+[GitHub Pages on a free account requires a public
 repo](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages),
-and the published site is public either way.
+and the published site is public either way, so keep `JOIN_CODE` in mind.
 
 ## Pass-and-play
 

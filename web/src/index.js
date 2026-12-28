@@ -272,6 +272,31 @@ export class Game {
   async webSocketError() {}
 }
 
+/**
+ * CORS. Only needed when the page is hosted somewhere other than this Worker
+ * (e.g. GitHub Pages). Returns null to mean "this origin is not allowed".
+ */
+function corsHeaders(req, env) {
+  const origin = req.headers.get('origin');
+  if (!origin) return {};                       // same-origin or curl: nothing to add
+  const allowed = (env.ALLOWED_ORIGIN || '').trim();
+  if (allowed && allowed !== '*' && origin !== allowed) return null;
+  return {
+    'access-control-allow-origin': allowed && allowed !== '*' ? allowed : origin,
+    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-headers': 'content-type,x-device,x-host-key,x-join-code',
+    'access-control-max-age': '86400',
+    'vary': 'Origin',
+  };
+}
+
+function withCors(res, cors) {
+  if (!cors || Object.keys(cors).length === 0) return res;
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -279,15 +304,21 @@ export default {
       return env.ASSETS ? env.ASSETS.fetch(req) : new Response('not found', { status: 404 });
     }
 
+    const cors = corsHeaders(req, env);
+    if (cors === null) return new Response('origin not allowed', { status: 403 });
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
     // Optional shared passphrase so a stray visitor cannot wander into the game.
     if (env.JOIN_CODE) {
       const given = req.headers.get('x-join-code') || url.searchParams.get('code');
       if (given !== env.JOIN_CODE) {
-        return json({ error: 'join code required', needCode: true }, 401);
+        return withCors(json({ error: 'join code required', needCode: true }, 401), cors);
       }
     }
 
     const id = env.GAME.idFromName('the-game');   // exactly one game, always
-    return env.GAME.get(id).fetch(req);
+    const res = await env.GAME.get(id).fetch(req);
+    if (res.status === 101) return res;           // websocket upgrade: pass through untouched
+    return withCors(res, cors);
   },
 };
