@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local `npm run dev`. Never commit .dev.vars.
+# On the deployed Worker these are set with:
+#   npx wrangler secret put HOST_KEY
+#   npx wrangler secret put JOIN_CODE
+HOST_KEY=local-host-key
+# JOIN_CODE=optional-shared-passphrase

@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Castlefall</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#171a21; --panel-2:#1f232c; --line:#2b313d;
+    --text:#e8ecf3; --muted:#949cab; --accent:#6ea8fe; --accent-2:#7ee0a8;
+    --warn:#ffc14d; --danger:#ff7b72;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; }
+  body {
+    background:var(--bg); color:var(--text);
+    font:16px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap { max-width:820px; margin:0 auto; padding:20px 16px 72px; }
+  h1 { font-size:21px; margin:0; letter-spacing:.02em; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.13em; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  header { display:flex; align-items:center; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
+  .dot { width:8px; height:8px; border-radius:99px; background:var(--danger); flex:none; transition:background .2s; }
+  .dot.live { background:var(--accent-2); }
+  .spacer { flex:1; }
+  .badge { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:99px; padding:3px 10px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .counter { font-size:12px; color:var(--muted); }
+  .done-note { color:var(--accent-2); }
+
+  button {
+    font:inherit; font-weight:600; cursor:pointer; background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:10px 16px;
+    transition:background .12s,border-color .12s,transform .05s;
+  }
+  button:hover:not(:disabled) { background:#262b36; border-color:#3a414f; }
+  button:active:not(:disabled) { transform:translateY(1px); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#0b1220; }
+  button.primary:hover:not(:disabled) { background:#8bb9ff; border-color:#8bb9ff; }
+  button.ghost { background:transparent; }
+  button.small { padding:6px 12px; font-size:14px; }
+  .row { display:flex; gap:9px; flex-wrap:wrap; align-items:center; }
+
+  textarea, input[type="number"], input[type="text"], input[type="password"] {
+    width:100%; background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; resize:vertical;
+  }
+  textarea { min-height:72px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; }
+  input[type="number"] { width:110px; }
+  textarea:focus, input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  label.field { display:block; margin-bottom:12px; }
+  label.field > span { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+
+  .seg { display:flex; gap:5px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:5px; flex-wrap:wrap; }
+  .seg button { background:transparent; border:1px solid transparent; padding:7px 15px; font-size:14px; }
+  .seg button.active { background:var(--accent); border-color:var(--accent); color:#0b1220; }
+
+  .words { display:flex; flex-wrap:wrap; gap:8px; }
+  .word { background:var(--panel-2); border:1px solid var(--line); border-radius:10px;
+          padding:10px 13px; font-weight:700; letter-spacing:.06em; font-size:15px; }
+  .word.mine { border-color:var(--accent-2); color:var(--accent-2); background:rgba(126,224,168,.09); }
+
+  .names { display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:9px; }
+  .name { position:relative; padding:14px 6px; font-size:17px; font-weight:700;
+          letter-spacing:.08em; border-radius:12px; text-align:center; }
+  .name .tick { position:absolute; top:4px; right:7px; font-size:11px; color:var(--accent-2); font-weight:700; }
+  .name.taken { color:var(--muted); background:transparent; border-style:dashed; }
+  .name.me { border-color:var(--accent); color:var(--accent); background:rgba(110,168,254,.1); }
+
+  .hand { display:grid; gap:6px; margin:6px 0 14px; transition:filter .15s; }
+  .hand div { font-weight:800; letter-spacing:.04em; color:var(--accent-2); word-break:break-word; line-height:1.15; }
+  .hand.n1 div { font-size:clamp(36px,13vw,62px); }
+  .hand.n2 div { font-size:clamp(29px,10vw,46px); }
+  .hand.n3 div { font-size:clamp(25px,8vw,39px); }
+  .hand.hidden { filter:blur(18px); user-select:none; }
+
+  .teamblock { border:1px solid var(--line); border-radius:12px; padding:13px; margin-bottom:10px; background:var(--panel-2); }
+  .teamblock .tw { font-size:22px; font-weight:800; color:var(--accent-2); letter-spacing:.05em; }
+  .teamblock .tm { color:var(--muted); font-size:14px; margin-top:5px; letter-spacing:.08em; }
+  .privtable { font-size:14px; }
+  .privtable div { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .privtable b { letter-spacing:.08em; }
+  .privtable span { color:var(--accent); font-weight:600; }
+
+  .msg { font-size:14px; margin-top:10px; padding:10px 12px; border-radius:10px; display:none; }
+  .msg.show { display:block; }
+  .msg.error { background:rgba(255,123,114,.12); color:var(--danger); border:1px solid rgba(255,123,114,.3); }
+  .msg.warn { background:rgba(255,193,77,.1); color:var(--warn); border:1px solid rgba(255,193,77,.28); }
+  .msg.ok { background:rgba(126,224,168,.1); color:var(--accent-2); border:1px solid rgba(126,224,168,.28); }
+  .footnote { color:var(--muted); font-size:12px; margin-top:8px; }
+  .empty { color:var(--muted); text-align:center; padding:28px 10px; }
+  details summary { cursor:pointer; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.13em; font-weight:600; }
+  details[open] summary { margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="dot" id="dot" title="connection"></span>
+    <h1>Castlefall</h1>
+    <span class="spacer"></span>
+    <span class="badge" id="roundBadge" hidden></span>
+    <span class="badge" id="modeBadge" hidden></span>
+  </header>
+
+  <!-- join code gate -->
+  <section id="gate" hidden>
+    <div class="panel">
+      <h2>Join code</h2>
+      <label class="field">
+        <span>This game is passphrase-protected.</span>
+        <input type="password" id="codeInput" autocomplete="off" placeholder="passphrase">
+      </label>
+      <button class="primary" id="codeBtn">Enter</button>
+      <div class="msg" id="gateMsg"></div>
+    </div>
+  </section>
+
+  <main id="main" hidden>
+    <!-- waiting -->
+    <div class="panel" id="waitPanel" hidden>
+      <div class="empty">Waiting for the host to start a game…</div>
+    </div>
+
+    <!-- public pool -->
+    <div class="panel" id="poolPanel" hidden>
+      <div class="bar">
+        <h2 style="margin:0">Public words</h2>
+        <span class="counter" id="poolNote"></span>
+      </div>
+      <div class="words" id="poolWords"></div>
+      <div class="footnote" id="poolNoteB"></div>
+    </div>
+
+    <!-- your hand / pick your name -->
+    <div class="panel" id="youPanel" hidden>
+      <div class="bar">
+        <h2 style="margin:0" id="youTitle">Your words</h2>
+        <span class="counter" id="youSub"></span>
+      </div>
+      <div id="pickBox" hidden>
+        <div class="names" id="pickGrid"></div>
+        <div class="footnote">Pick your initials. Your device keeps that name for the rest of the session.</div>
+      </div>
+      <div id="handBox" hidden>
+        <div class="hand" id="handWords"></div>
+        <div class="footnote" id="handExplain"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="small" id="hideBtn">Hide</button>
+          <button class="small ghost" id="releaseBtn">Not me</button>
+        </div>
+      </div>
+      <div class="msg" id="youMsg"></div>
+    </div>
+
+    <!-- roster -->
+    <div class="panel" id="rosterPanel" hidden>
+      <div class="bar">
+        <h2 style="margin:0">Players</h2>
+        <span class="counter" id="rosterCount"></span>
+      </div>
+      <div class="names" id="rosterGrid"></div>
+    </div>
+
+    <!-- reveal -->
+    <div class="panel" id="revealPanel" hidden>
+      <h2>Revealed</h2>
+      <div id="revealBody"></div>
+    </div>
+
+    <!-- host -->
+    <div class="panel" id="hostPanel" hidden>
+      <details id="hostDetails" open>
+        <summary>Host controls</summary>
+        <label class="field">
+          <span>Roster — three-letter initials, separated by commas, spaces, or new lines</span>
+          <textarea id="rosterInput" spellcheck="false" placeholder="ABC, DEF, GHI, JKL, MNO, PQR"></textarea>
+        </label>
+        <label class="field">
+          <span>Mode</span>
+        </label>
+        <div class="seg" id="modeSeg" style="margin-bottom:12px">
+          <button type="button" data-mode="simple">Simple</button>
+          <button type="button" data-mode="medium">Medium</button>
+          <button type="button" data-mode="hard">Hard</button>
+        </div>
+        <div class="footnote" id="modeDesc" style="margin:-6px 0 12px"></div>
+        <label class="field">
+          <span>Public words per round <em id="minNote" style="font-style:normal"></em></span>
+          <input type="number" id="wprInput" min="2" max="60" value="10">
+        </label>
+        <div class="row">
+          <button class="primary" id="newGameBtn">New game</button>
+          <button id="revealBtn">Reveal teams</button>
+          <button class="ghost small" id="resetClaimsBtn">Reset name claims</button>
+        </div>
+        <div class="msg" id="hostMsg"></div>
+      </details>
+    </div>
+
+    <div class="footnote" id="hostHint"></div>
+  </main>
+</div>
+
+<script>
+'use strict';
+
+const MODE_INFO = {
+  simple: { perPlayer:1, floor:2,
+    desc:'1 word each: your team word.',
+    explain:'This is your team word.',
+    pool:'Exactly two of these are in play — one per team.' },
+  medium: { perPlayer:2, floor:4,
+    desc:'2 words each: team word + a private word nobody else has.',
+    explain:'One of these is your team word. The other is yours alone.',
+    pool:'Two of these are team words; one more is privately held by each player.' },
+  hard:   { perPlayer:3, floor:4,
+    desc:'3 words each: team word + private word + a universal word everybody holds.',
+    explain:'One of these is your team word, one is yours alone, and one is held by every player.',
+    pool:'Two team words, one universal word everybody holds, and one private word per player.' },
+};
+const wordsNeeded = (m,n) => m==='simple' ? 2 : m==='medium' ? n+2 : n+3;
+const minWords = (m,n) => Math.max(MODE_INFO[m].floor, wordsNeeded(m,n));
+
+const $ = id => document.getElementById(id);
+
+// ---- per-device identity: this is what binds a name to this phone ----
+let deviceId = localStorage.getItem('cf.device');
+if (!deviceId) {
+  deviceId = (crypto.randomUUID ? crypto.randomUUID()
+    : String(Date.now()) + Math.random().toString(36).slice(2));
+  localStorage.setItem('cf.device', deviceId);
+}
+
+// ---- host key arrives as #host=... once, then lives in localStorage ----
+(function grabHostKey() {
+  const m = location.hash.match(/host=([^&]+)/);
+  if (m) {
+    localStorage.setItem('cf.hostkey', decodeURIComponent(m[1]));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+})();
+
+let hostKey  = localStorage.getItem('cf.hostkey') || '';
+let joinCode = localStorage.getItem('cf.joincode') || '';
+let myName   = localStorage.getItem('cf.name') || null;
+let myWords  = [];
+let state    = null;
+let handHidden = false;
+let ws = null, live = false;
+
+/* ---------------- api ---------------- */
+
+async function api(path, opts = {}) {
+  const headers = { 'content-type':'application/json', 'x-device': deviceId };
+  if (joinCode) headers['x-join-code'] = joinCode;
+  if (hostKey)  headers['x-host-key']  = hostKey;
+  const res = await fetch('/api' + path, { ...opts, headers: { ...headers, ...(opts.headers||{}) } });
+  let data = {};
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    const err = new Error(data.error || (res.status + ' ' + res.statusText));
+    err.status = res.status; err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+function showMsg(el, text, kind) { el.textContent = text; el.className = 'msg show ' + (kind||'error'); }
+function hideMsg(el) { el.className = 'msg'; }
+
+/* ---------------- live updates ---------------- */
+
+function setDot(v) { live = v; $('dot').classList.toggle('live', v); }
+
+function connectWS() {
+  try {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let url = proto + '//' + location.host + '/api/ws';
+    if (joinCode) url += '?code=' + encodeURIComponent(joinCode);
+    ws = new WebSocket(url);
+    ws.onopen    = () => { setDot(true); refresh(); };
+    ws.onmessage = () => refresh();
+    ws.onclose   = () => { setDot(false); ws = null; setTimeout(connectWS, 3000); };
+    ws.onerror   = () => { try { ws.close(); } catch(e){} };
+  } catch (e) { setTimeout(connectWS, 5000); }
+}
+
+setInterval(() => { if (!live) refresh().catch(()=>{}); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh().catch(()=>{}); });
+
+/* ---------------- state ---------------- */
+
+async function refresh() {
+  try {
+    state = await api('/state');
+  } catch (e) {
+    if (e.status === 401 && e.data && e.data.needCode) { showGate(); return; }
+    throw e;
+  }
+  $('gate').hidden = true;
+  $('main').hidden = false;
+
+  // my claim may have been reset by the host, or the roster may have changed
+  if (myName && (!state.roster.includes(myName) || !state.claimed.includes(myName))) {
+    myName = null; myWords = []; localStorage.removeItem('cf.name');
+  }
+  if (myName) {
+    try {
+      const h = await api('/hand?name=' + encodeURIComponent(myName));
+      myWords = h.words || [];
+    } catch (e) {
+      myName = null; myWords = []; localStorage.removeItem('cf.name');
+    }
+  }
+  render();
+}
+
+/* ---------------- rendering ---------------- */
+
+function render() {
+  if (!state) return;
+  const started = state.round > 0;
+  const info = MODE_INFO[state.mode] || MODE_INFO.simple;
+
+  $('roundBadge').hidden = !started;
+  $('roundBadge').textContent = 'Round ' + state.round;
+  $('modeBadge').hidden = !started;
+  $('modeBadge').textContent = info.perPlayer + (info.perPlayer === 1 ? ' word' : ' words') + ' each';
+
+  $('waitPanel').hidden = started;
+  $('poolPanel').hidden = !started;
+  $('youPanel').hidden  = !started;
+  $('rosterPanel').hidden = !started;
+
+  if (started) {
+    const pool = $('poolWords');
+    pool.innerHTML = '';
+    const mine = new Set(myWords);
+    for (const w of state.pool) {
+      const d = document.createElement('div');
+      d.className = 'word' + (mine.has(w) && !handHidden ? ' mine' : '');
+      d.textContent = w;
+      pool.appendChild(d);
+    }
+    $('poolNote').textContent = state.pool.length + ' of ' + state.wordbankSize + ' words';
+    $('poolNoteB').textContent = info.pool;
+
+    renderYou(info);
+    renderRoster();
+  }
+
+  renderReveal();
+  renderHost(info);
+}
+
+function renderYou(info) {
+  const claimed = new Set(state.claimed);
+  if (myName) {
+    $('youTitle').textContent = 'Your words — ' + myName;
+    $('youSub').textContent = '';
+    $('pickBox').hidden = true;
+    $('handBox').hidden = false;
+    const box = $('handWords');
+    box.className = 'hand n' + Math.max(1, myWords.length) + (handHidden ? ' hidden' : '');
+    box.innerHTML = '';
+    for (const w of myWords) {
+      const d = document.createElement('div');
+      d.textContent = w;
+      box.appendChild(d);
+    }
+    $('handExplain').textContent = info.explain;
+    $('hideBtn').textContent = handHidden ? 'Show' : 'Hide';
+  } else {
+    $('youTitle').textContent = 'Who are you?';
+    $('youSub').textContent = (state.roster.length - claimed.size) + ' free';
+    $('pickBox').hidden = false;
+    $('handBox').hidden = true;
+    const grid = $('pickGrid');
+    grid.innerHTML = '';
+    for (const n of state.roster) {
+      const b = document.createElement('button');
+      const taken = claimed.has(n);
+      b.className = 'name' + (taken ? ' taken' : '');
+      b.textContent = n;
+      b.disabled = taken;
+      if (taken) b.title = 'already claimed on another device';
+      b.addEventListener('click', () => claim(n));
+      grid.appendChild(b);
+    }
+  }
+}
+
+function renderRoster() {
+  const claimed = new Set(state.claimed);
+  const grid = $('rosterGrid');
+  grid.innerHTML = '';
+  for (const n of state.roster) {
+    const d = document.createElement('div');
+    d.className = 'name' + (n === myName ? ' me' : claimed.has(n) ? '' : ' taken');
+    const t = document.createElement('span');
+    t.className = 'tick';
+    t.textContent = claimed.has(n) ? '\u2713' : '';
+    d.appendChild(t);
+    d.appendChild(document.createTextNode(n));
+    grid.appendChild(d);
+  }
+  const c = claimed.size, total = state.roster.length;
+  const el = $('rosterCount');
+  el.textContent = c === total ? 'everyone has joined' : c + ' of ' + total + ' joined';
+  el.className = 'counter' + (c === total ? ' done-note' : '');
+}
+
+function renderReveal() {
+  const show = state.revealed && state.reveal;
+  $('revealPanel').hidden = !show;
+  if (!show) return;
+  const r = state.reveal;
+  const body = $('revealBody');
+  body.innerHTML = '';
+
+  r.teams.forEach((team, i) => {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const w = document.createElement('div');
+    w.className = 'tw'; w.textContent = r.teamWords[i];
+    const m = document.createElement('div');
+    m.className = 'tm'; m.textContent = team.slice().sort().join(' \u00b7 ') || '(nobody)';
+    d.appendChild(w); d.appendChild(m);
+    body.appendChild(d);
+  });
+
+  if (r.universalWord) {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const w = document.createElement('div');
+    w.className = 'tw'; w.style.color = 'var(--warn)'; w.textContent = r.universalWord;
+    const m = document.createElement('div');
+    m.className = 'tm'; m.textContent = 'universal \u2014 held by everybody';
+    d.appendChild(w); d.appendChild(m);
+    body.appendChild(d);
+  }
+
+  const privs = Object.keys(r.privateWords || {});
+  if (privs.length) {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const h = document.createElement('div');
+    h.className = 'tm'; h.style.margin = '0 0 6px'; h.textContent = 'private words';
+    d.appendChild(h);
+    const t = document.createElement('div');
+    t.className = 'privtable';
+    for (const n of state.roster) {
+      if (!r.privateWords[n]) continue;
+      const row = document.createElement('div');
+      const b = document.createElement('b'); b.textContent = n;
+      const s = document.createElement('span'); s.textContent = r.privateWords[n];
+      row.appendChild(b); row.appendChild(s);
+      t.appendChild(row);
+    }
+    d.appendChild(t);
+    body.appendChild(d);
+  }
+
+  const dn = document.createElement('div');
+  dn.className = 'footnote';
+  dn.textContent = 'Unused decoys: ' + ((r.decoys || []).join(', ') || 'none');
+  body.appendChild(dn);
+}
+
+let hostModeChoice = null;
+
+function renderHost(info) {
+  const isHost = Boolean(hostKey);
+  $('hostPanel').hidden = !isHost;
+  $('hostHint').textContent = isHost
+    ? 'You are the host on this device.'
+    : 'Host? Open this page with #host=YOUR_KEY on the end of the URL.';
+  if (!isHost) return;
+
+  if (hostModeChoice === null) hostModeChoice = state.mode;
+  for (const b of $('modeSeg').querySelectorAll('button')) {
+    b.classList.toggle('active', b.dataset.mode === hostModeChoice);
+  }
+  $('modeDesc').textContent = MODE_INFO[hostModeChoice].desc;
+
+  const ta = $('rosterInput');
+  if (document.activeElement !== ta && !ta.value.trim() && state.roster.length) {
+    ta.value = state.roster.join(', ');
+  }
+  if (document.activeElement !== $('wprInput') && state.round > 0 && !$('wprInput').dataset.touched) {
+    $('wprInput').value = state.wordsPerRound;
+  }
+  updateMinNote();
+  $('revealBtn').disabled = state.round === 0 || state.revealed;
+}
+
+function rosterFromInput() {
+  return $('rosterInput').value.split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+}
+function updateMinNote() {
+  const n = Math.max(rosterFromInput().length, 2);
+  $('minNote').textContent = '— minimum ' + minWords(hostModeChoice || 'simple', n) + ' for ' + n + ' players';
+}
+
+/* ---------------- actions ---------------- */
+
+async function claim(name) {
+  hideMsg($('youMsg'));
+  try {
+    const r = await api('/claim', { method:'POST', body: JSON.stringify({ name, device: deviceId }) });
+    myName = r.name; myWords = r.words || [];
+    localStorage.setItem('cf.name', myName);
+    handHidden = false;
+    await refresh();
+  } catch (e) {
+    showMsg($('youMsg'), e.message);
+    refresh().catch(()=>{});
+  }
+}
+
+$('hideBtn').addEventListener('click', () => { handHidden = !handHidden; render(); });
+
+$('releaseBtn').addEventListener('click', async () => {
+  if (!myName) return;
+  const name = myName;
+  myName = null; myWords = []; localStorage.removeItem('cf.name');
+  try { await api('/release', { method:'POST', body: JSON.stringify({ name, device: deviceId }) }); }
+  catch (e) { /* already gone */ }
+  refresh().catch(()=>{});
+});
+
+for (const b of document.getElementById('modeSeg').querySelectorAll('button')) {
+  b.addEventListener('click', () => {
+    hostModeChoice = b.dataset.mode;
+    const n = Math.max(rosterFromInput().length, 2);
+    const need = minWords(hostModeChoice, n);
+    if (parseInt($('wprInput').value, 10) < need) { $('wprInput').value = need; $('wprInput').dataset.touched = '1'; }
+    render();
+  });
+}
+$('rosterInput').addEventListener('input', updateMinNote);
+$('wprInput').addEventListener('input', () => { $('wprInput').dataset.touched = '1'; });
+
+$('newGameBtn').addEventListener('click', async () => {
+  const msg = $('hostMsg');
+  hideMsg(msg);
+  const roster = rosterFromInput();
+  const wordsPerRound = parseInt($('wprInput').value, 10);
+  try {
+    $('newGameBtn').disabled = true;
+    await api('/newgame', { method:'POST', body: JSON.stringify({ roster, mode: hostModeChoice, wordsPerRound }) });
+    showMsg(msg, 'Dealt. Every device just updated.', 'ok');
+    setTimeout(() => hideMsg(msg), 2500);
+  } catch (e) {
+    showMsg(msg, e.message);
+  } finally {
+    $('newGameBtn').disabled = false;
+    refresh().catch(()=>{});
+  }
+});
+
+$('revealBtn').addEventListener('click', async () => {
+  hideMsg($('hostMsg'));
+  try { await api('/reveal', { method:'POST' }); }
+  catch (e) { showMsg($('hostMsg'), e.message); }
+  refresh().catch(()=>{});
+});
+
+$('resetClaimsBtn').addEventListener('click', async () => {
+  hideMsg($('hostMsg'));
+  try {
+    await api('/resetclaims', { method:'POST' });
+    myName = null; myWords = []; localStorage.removeItem('cf.name');
+  } catch (e) { showMsg($('hostMsg'), e.message); }
+  refresh().catch(()=>{});
+});
+
+/* ---------------- join code gate ---------------- */
+
+function showGate() {
+  $('gate').hidden = false;
+  $('main').hidden = true;
+}
+$('codeBtn').addEventListener('click', async () => {
+  joinCode = $('codeInput').value.trim();
+  localStorage.setItem('cf.joincode', joinCode);
+  hideMsg($('gateMsg'));
+  try {
+    await refresh();
+    if (ws) { try { ws.close(); } catch(e){} }
+    connectWS();
+  } catch (e) {
+    showMsg($('gateMsg'), 'That code was not accepted.');
+  }
+});
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeBtn').click(); });
+
+/* ---------------- boot ---------------- */
+
+refresh().catch(e => {
+  if (!(e.status === 401)) {
+    $('main').hidden = false;
+    $('waitPanel').hidden = false;
+    $('waitPanel').querySelector('.empty').textContent = 'Cannot reach the server: ' + e.message;
+  }
+});
+connectWS();
+</script>
+</body>
+</html>

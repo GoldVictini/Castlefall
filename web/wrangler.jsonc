@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "castlefall",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+
+  // Serves public/index.html for non-/api paths, so the page and the API
+  // share one origin and there is no CORS to configure.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+
+  "durable_objects": {
+    "bindings": [{ "name": "GAME", "class_name": "Game" }]
+  },
+
+  // SQLite-backed classes are the ones available on the Workers Free plan.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Game"] }
+  ],
+
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Castlefall</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#171a21; --panel-2:#1f232c; --line:#2b313d;
+    --text:#e8ecf3; --muted:#949cab; --accent:#6ea8fe; --accent-2:#7ee0a8;
+    --warn:#ffc14d; --danger:#ff7b72;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; padding:0; }
+  body {
+    background:var(--bg); color:var(--text);
+    font:16px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap { max-width:880px; margin:0 auto; padding:24px 18px 64px; }
+  h1 { font-size:22px; margin:0; letter-spacing:.02em; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  header { display:flex; align-items:baseline; gap:12px; margin-bottom:22px; flex-wrap:wrap; }
+  header .sub { color:var(--muted); font-size:13px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:16px; }
+  label.field { display:block; margin-bottom:16px; }
+  label.field > span { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  textarea, input[type="number"] {
+    width:100%; background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:10px 12px; font:inherit; resize:vertical;
+  }
+  textarea { min-height:90px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:14px; }
+  input[type="number"] { width:110px; }
+  textarea:focus, input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button {
+    font:inherit; font-weight:600; cursor:pointer; background:var(--panel-2); color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:10px 16px;
+    transition:background .12s,border-color .12s,transform .05s;
+  }
+  button:hover { background:#262b36; border-color:#3a414f; }
+  button:active { transform:translateY(1px); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#0b1220; }
+  button.primary:hover { background:#8bb9ff; border-color:#8bb9ff; }
+  button.ghost { background:transparent; }
+  button.small { padding:6px 12px; font-size:14px; }
+
+  .seg { display:flex; gap:6px; background:var(--panel-2); border:1px solid var(--line); border-radius:12px; padding:5px; flex-wrap:wrap; }
+  .seg button { background:transparent; border:1px solid transparent; padding:8px 16px; font-size:14px; }
+  .seg button.active { background:var(--accent); border-color:var(--accent); color:#0b1220; }
+  .modedesc { color:var(--muted); font-size:13px; margin-top:10px; }
+
+  .msg { font-size:14px; margin-top:10px; padding:10px 12px; border-radius:10px; display:none; }
+  .msg.show { display:block; }
+  .msg.error { background:rgba(255,123,114,.12); color:var(--danger); border:1px solid rgba(255,123,114,.3); }
+  .msg.warn { background:rgba(255,193,77,.1); color:var(--warn); border:1px solid rgba(255,193,77,.28); }
+
+  .words { display:flex; flex-wrap:wrap; gap:8px; }
+  .word { background:var(--panel-2); border:1px solid var(--line); border-radius:10px;
+          padding:10px 14px; font-weight:700; letter-spacing:.06em; font-size:15px; }
+  .word.team { border-color:var(--accent-2); color:var(--accent-2); background:rgba(126,224,168,.08); }
+  .word.uni  { border-color:var(--warn); color:var(--warn); background:rgba(255,193,77,.08); }
+  .word.priv { border-color:var(--accent); color:var(--accent); background:rgba(110,168,254,.08); }
+
+  .players { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:10px; }
+  .player { position:relative; padding:16px 8px; font-size:18px; font-weight:700;
+            letter-spacing:.08em; border-radius:12px; text-align:center; }
+  .player .tick { position:absolute; top:5px; right:8px; font-size:12px; color:var(--accent-2); font-weight:700; }
+  .player.seen { color:var(--muted); background:transparent; border-style:dashed; }
+
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .counter { font-size:13px; color:var(--muted); }
+  .done-note { color:var(--accent-2); }
+
+  .overlay { position:fixed; inset:0; background:rgba(8,10,14,.97);
+             display:none; align-items:center; justify-content:center; padding:24px; z-index:50; overflow-y:auto; }
+  .overlay.show { display:flex; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px;
+          padding:30px; max-width:560px; width:100%; text-align:center; margin:auto; }
+  .card .who { font-size:34px; font-weight:800; letter-spacing:.14em; margin-bottom:6px; }
+  .card .hint { color:var(--muted); font-size:14px; margin-bottom:22px; }
+  .wordstack { margin:18px 0 8px; display:grid; gap:6px; }
+  .wordstack div { font-weight:800; letter-spacing:.04em; color:var(--accent-2); word-break:break-word; }
+  .wordstack.n1 div { font-size:clamp(34px,11vw,58px); }
+  .wordstack.n2 div { font-size:clamp(28px,8.5vw,44px); }
+  .wordstack.n3 div { font-size:clamp(24px,7vw,38px); }
+  .timerbar { height:4px; background:var(--line); border-radius:99px; overflow:hidden; margin:20px 0; }
+  .timerbar > i { display:block; height:100%; background:var(--accent); width:100%; }
+  .teamblock { text-align:left; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; background:var(--panel-2); }
+  .teamblock .tw { font-size:24px; font-weight:800; color:var(--accent-2); letter-spacing:.05em; }
+  .teamblock .tm { color:var(--muted); font-size:14px; margin-top:6px; letter-spacing:.08em; }
+  .privtable { text-align:left; font-size:14px; margin-top:4px; }
+  .privtable div { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .privtable b { letter-spacing:.08em; }
+  .privtable span { color:var(--accent); font-weight:600; }
+  details summary { cursor:pointer; color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.12em; font-weight:600; }
+  details[open] summary { margin-bottom:12px; }
+  .filebtn input { display:none; }
+  .footnote { color:var(--muted); font-size:12px; margin-top:8px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:10px; }
+  .legend i { font-style:normal; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Castlefall</h1>
+    <span class="sub">pass-the-device game organizer</span>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <section id="setup">
+    <div class="panel">
+      <h2>Mode</h2>
+      <div class="seg" id="modeSeg">
+        <button type="button" data-mode="simple">Simple</button>
+        <button type="button" data-mode="medium">Medium</button>
+        <button type="button" data-mode="hard">Hard</button>
+      </div>
+      <div class="modedesc" id="modeDesc"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Players</h2>
+      <label class="field">
+        <span>Three-letter initials — separated by commas, spaces, or new lines</span>
+        <textarea id="namesInput" placeholder="ABC, DEF, GHI, JKL, MNO, PQR" spellcheck="false"></textarea>
+      </label>
+      <label class="field">
+        <span>Words shown publicly each round <em id="minNote" style="color:var(--muted);font-style:normal"></em></span>
+        <input type="number" id="wprInput" min="2" max="60" value="10">
+      </label>
+      <div class="row">
+        <button class="primary" id="startBtn">Start game</button>
+        <span class="counter" id="setupCount"></span>
+      </div>
+      <div class="msg" id="setupMsg"></div>
+    </div>
+
+    <div class="panel">
+      <details id="wbDetails">
+        <summary>Wordbank (<span id="wbCount">0</span> words)</summary>
+        <label class="field">
+          <span>One word per line. This list is public — everybody may read it.</span>
+          <textarea id="wbInput" spellcheck="false" style="min-height:200px"></textarea>
+        </label>
+        <div class="row">
+          <button class="small" id="wbSave">Save wordbank</button>
+          <label class="filebtn"><button class="small" type="button" onclick="this.parentNode.querySelector('input').click()">Load .txt file</button><input type="file" id="wbFile" accept=".txt,text/plain"></label>
+          <button class="small ghost" id="wbReset">Reset to default</button>
+        </div>
+        <div class="footnote">Saved in this browser. Bundled list is the 400-word <code>wordbank1.txt</code>.</div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ GAME ============ -->
+  <section id="game" hidden>
+    <div class="panel">
+      <div class="bar">
+        <h2 style="margin:0">Round <span id="roundNo">1</span> — public words</h2>
+        <span class="counter" id="poolNote"></span>
+      </div>
+      <div class="words" id="publicWords"></div>
+      <div class="footnote" id="publicNote"></div>
+    </div>
+
+    <div class="panel">
+      <div class="bar">
+        <h2 style="margin:0">Tap your initials</h2>
+        <span class="counter" id="viewCount"></span>
+      </div>
+      <div class="players" id="playerGrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="bar">
+        <h2 style="margin:0">Mode</h2>
+        <span class="counter" id="gameModeNote"></span>
+      </div>
+      <div class="seg" id="gameModeSeg">
+        <button type="button" data-mode="simple">Simple</button>
+        <button type="button" data-mode="medium">Medium</button>
+        <button type="button" data-mode="hard">Hard</button>
+      </div>
+      <div class="msg" id="gameMsg"></div>
+    </div>
+
+    <div class="row">
+      <button class="primary" id="newGameBtn">New game</button>
+      <button id="revealBtn">Reveal teams</button>
+      <button class="ghost" id="editBtn">Edit players</button>
+    </div>
+  </section>
+</div>
+
+<!-- ============ OVERLAYS ============ -->
+<div class="overlay" id="ovConfirm">
+  <div class="card">
+    <div class="who" id="cfName">ABC</div>
+    <div class="hint">Make sure nobody else can see the screen.</div>
+    <div class="row" style="justify-content:center">
+      <button class="primary" id="cfShow">Show my word</button>
+      <button class="ghost" id="cfCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovWord">
+  <div class="card">
+    <div class="hint" style="margin:0" id="wdName">ABC</div>
+    <div class="wordstack" id="wdWords"></div>
+    <div class="hint" id="wdExplain" style="margin:14px 0 0"></div>
+    <div class="timerbar"><i id="wdBar"></i></div>
+    <button class="primary" id="wdDone">Done — hide it</button>
+    <div class="footnote" id="wdCountdown"></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovReveal">
+  <div class="card">
+    <h2 id="rvTitle">Reveal teams?</h2>
+    <div id="rvConfirmBody">
+      <div class="hint">This shows every word and both rosters to the whole room.</div>
+      <div class="row" style="justify-content:center">
+        <button class="primary" id="rvYes">Reveal</button>
+        <button class="ghost" id="rvCancel">Cancel</button>
+      </div>
+    </div>
+    <div id="rvBody" hidden></div>
+    <div class="row" id="rvFoot" hidden style="justify-content:center">
+      <button class="primary" id="rvNew">New game</button>
+      <button class="ghost" id="rvClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const DEFAULT_WORDBANK = [
+  "AFRICA", "AGENT", "AIR", "ALIEN", "ALPS", "AMAZON",
+  "AMBULANCE", "AMERICA", "ANGEL", "ANTARCTICA", "APPLE", "ARM",
+  "ATLANTIS", "AUSTRALIA", "AZTEC", "BACK", "BALL", "BAND",
+  "BANK", "BAR", "BARK", "BAT", "BATTERY", "BEACH",
+  "BEAR", "BEAT", "BED", "BEIJING", "BELL", "BELT",
+  "BERLIN", "BERMUDA", "BERRY", "BILL", "BLOCK", "BOARD",
+  "BOLT", "BOMB", "BOND", "BOOM", "BOOT", "BOTTLE",
+  "BOW", "BOX", "BRIDGE", "BRUSH", "BUCK", "BUFFALO",
+  "BUG", "BUGLE", "BUTTON", "CALF", "CANADA", "CAP",
+  "CAPITAL", "CAR", "CARD", "CARROT", "CASINO", "CAST",
+  "CAT", "CELL", "CENTAUR", "CENTER", "CHAIR", "CHANGE",
+  "CHARGE", "CHECK", "CHEST", "CHICK", "CHINA", "CHOCOLATE",
+  "CHURCH", "CIRCLE", "CLIFF", "CLOAK", "CLUB", "CODE",
+  "COLD", "COMIC", "COMPOUND", "CONCERT", "CONDUCTOR", "CONTRACT",
+  "COOK", "COPPER", "COTTON", "COURT", "COVER", "CRANE",
+  "CRASH", "CRICKET", "CROSS", "CROWN", "CYCLE", "CZECH",
+  "DANCE", "DATE", "DAY", "DEATH", "DECK", "DEGREE",
+  "DIAMOND", "DICE", "DINOSAUR", "DISEASE", "DOCTOR", "DOG",
+  "DRAFT", "DRAGON", "DRESS", "DRILL", "DROP", "DUCK",
+  "DWARF", "EAGLE", "EGYPT", "EMBASSY", "ENGINE", "ENGLAND",
+  "EUROPE", "EYE", "FACE", "FAIR", "FALL", "FAN",
+  "FENCE", "FIELD", "FIGHTER", "FIGURE", "FILE", "FILM",
+  "FIRE", "FISH", "FLUTE", "FLY", "FOOT", "FORCE",
+  "FOREST", "FORK", "FRANCE", "GAME", "GAS", "GENIUS",
+  "GERMANY", "GHOST", "GIANT", "GLASS", "GLOVE", "GOLD",
+  "GRACE", "GRASS", "GREECE", "GREEN", "GROUND", "HAM",
+  "HAND", "HAWK", "HEAD", "HEART", "HELICOPTER", "HIMALAYAS",
+  "HOLE", "HOLLYWOOD", "HONEY", "HOOD", "HOOK", "HORN",
+  "HORSE", "HORSESHOE", "HOSPITAL", "HOTEL", "ICE", "ICE CREAM",
+  "INDIA", "IRON", "IVORY", "JACK", "JAM", "JET",
+  "JUPITER", "KANGAROO", "KETCHUP", "KEY", "KID", "KING",
+  "KIWI", "KNIFE", "KNIGHT", "LAB", "LAP", "LASER",
+  "LAWYER", "LEAD", "LEMON", "LEPRECHAUN", "LIFE", "LIGHT",
+  "LIMOUSINE", "LINE", "LINK", "LION", "LITTER", "LOCH NESS",
+  "LOCK", "LOG", "LONDON", "LUCK", "MAIL", "MAMMOTH",
+  "MAPLE", "MARBLE", "MARCH", "MASS", "MATCH", "MERCURY",
+  "MEXICO", "MICROSCOPE", "MILLIONAIRE", "MINE", "MINT", "MISSILE",
+  "MODEL", "MOLE", "MOON", "MOSCOW", "MOUNT", "MOUSE",
+  "MOUTH", "MUG", "NAIL", "NEEDLE", "NET", "NEW YORK",
+  "NIGHT", "NINJA", "NOTE", "NOVEL", "NURSE", "NUT",
+  "OCTOPUS", "OIL", "OLIVE", "OLYMPUS", "OPERA", "ORANGE",
+  "ORGAN", "PALM", "PAN", "PANTS", "PAPER", "PARACHUTE",
+  "PARK", "PART", "PASS", "PASTE", "PENGUIN", "PHOENIX",
+  "PIANO", "PIE", "PILOT", "PIN", "PIPE", "PIRATE",
+  "PISTOL", "PIT", "PITCH", "PLANE", "PLASTIC", "PLATE",
+  "PLATYPUS", "PLAY", "PLOT", "POINT", "POISON", "POLE",
+  "POLICE", "POOL", "PORT", "POST", "POUND", "PRESS",
+  "PRINCESS", "PUMPKIN", "PUPIL", "PYRAMID", "QUEEN", "RABBIT",
+  "RACKET", "RAY", "REVOLUTION", "RING", "ROBIN", "ROBOT",
+  "ROCK", "ROME", "ROOT", "ROSE", "ROULETTE", "ROUND",
+  "ROW", "RULER", "SATELLITE", "SATURN", "SCALE", "SCHOOL",
+  "SCIENTIST", "SCORPION", "SCREEN", "SCUBA DIVER", "SEAL", "SERVER",
+  "SHADOW", "SHAKESPEARE", "SHARK", "SHIP", "SHOE", "SHOP",
+  "SHOT", "SINK", "SKYSCRAPER", "SLIP", "SLUG", "SMUGGLER",
+  "SNOW", "SNOWMAN", "SOCK", "SOLDIER", "SOUL", "SOUND",
+  "SPACE", "SPELL", "SPIDER", "SPIKE", "SPINE", "SPOT",
+  "SPRING", "SPY", "SQUARE", "STADIUM", "STAFF", "STAR",
+  "STATE", "STICK", "STOCK", "STRAW", "STREAM", "STRIKE",
+  "STRING", "SUB", "SUIT", "SUPERHERO", "SWING", "SWITCH",
+  "TABLE", "TABLET", "TAG", "TAIL", "TAP", "TEACHER",
+  "TELESCOPE", "TEMPLE", "THEATER", "THIEF", "THUMB", "TICK",
+  "TIE", "TIME", "TOKYO", "TOOTH", "TORCH", "TOWER",
+  "TRACK", "TRAIN", "TRIANGLE", "TRIP", "TRUNK", "TUBE",
+  "TURKEY", "UNDERTAKER", "UNICORN", "VACUUM", "VAN", "VET",
+  "WAKE", "WALL", "WAR", "WASHER", "WASHINGTON", "WATCH",
+  "WATER", "WAVE", "WEB", "WELL", "WHALE", "WHIP",
+  "WIND", "WITCH", "WORM", "YARD"
+];
+
+const REVEAL_SECONDS = 20;
+const LS = { players:'cf.players', wb:'cf.wordbank', wpr:'cf.wordsPerRound', mode:'cf.mode' };
+
+const MODES = {
+  simple: {
+    label: 'Simple',
+    desc: 'Each player gets 1 word: their team word. Two of the public words are in play.',
+    perPlayer: 1,
+    explain: 'This is your team word.',
+    publicNote: 'Exactly two of these are in play — one per team. Everyone can see this list.',
+    floor: 2,
+  },
+  medium: {
+    label: 'Medium',
+    desc: 'Each player gets 2 words: their team word plus a private word nobody else has — shown unlabelled, so you will not know which is which.',
+    perPlayer: 2,
+    explain: 'One of these is your team word. The other is yours alone.',
+    publicNote: 'Two of these are team words; one more is privately held by each player. Everyone can see this list.',
+    floor: 4,
+  },
+  hard: {
+    label: 'Hard',
+    desc: 'Each player gets 3 words: their team word, a private word nobody else has, and a universal word everybody holds — shown unlabelled.',
+    perPlayer: 3,
+    explain: 'One of these is your team word, one is yours alone, and one is held by every single player.',
+    publicNote: 'Two team words, one universal word that everybody holds, and one private word per player. Everyone can see this list.',
+    floor: 4,
+  },
+};
+
+const $ = id => document.getElementById(id);
+
+const state = {
+  mode: 'simple',
+  players: [],
+  wordbank: DEFAULT_WORDBANK.slice(),
+  wordsPerRound: 10,
+  round: 0,
+  roundWords: [],
+  teamWords: ['', ''],
+  universalWord: null,
+  privateWords: {},
+  playerWords: {},
+  teams: [[], []],
+  assign: {},
+  viewed: new Set(),
+};
+
+/* ---------- helpers ---------- */
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Words that must be drawn from the public pool for a given mode + headcount.
+function wordsNeeded(mode, playerCount) {
+  if (mode === 'simple') return 2;                  // 2 team words
+  if (mode === 'medium') return playerCount + 2;    // 2 team + 1 private each
+  return playerCount + 3;                           // 2 team + 1 private each + 1 universal
+}
+
+function minWords(mode, playerCount) {
+  return Math.max(MODES[mode].floor, wordsNeeded(mode, playerCount));
+}
+
+function parseNames(raw) {
+  const tokens = raw.split(/[\s,;]+/).map(t => t.trim().toUpperCase()).filter(Boolean);
+  const bad = tokens.filter(t => !/^[A-Z0-9]{1,6}$/.test(t));
+  const seen = new Set(), dupes = new Set(), names = [];
+  for (const t of tokens) {
+    if (seen.has(t)) dupes.add(t); else { seen.add(t); names.push(t); }
+  }
+  return { names, bad, dupes: [...dupes] };
+}
+
+function parseWordbank(raw) {
+  const seen = new Set(), out = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const w = line.trim().toUpperCase();
+    if (w && !seen.has(w)) { seen.add(w); out.push(w); }
+  }
+  return out;
+}
+
+function showMsg(el, text, kind) { el.textContent = text; el.className = 'msg show ' + (kind || 'error'); }
+function hideMsg(el) { el.className = 'msg'; }
+
+/* ---------- persistence ---------- */
+
+function load() {
+  try {
+    const p = localStorage.getItem(LS.players);
+    if (p) { const a = JSON.parse(p); if (Array.isArray(a)) state.players = a; }
+    const w = localStorage.getItem(LS.wb);
+    if (w) { const a = JSON.parse(w); if (Array.isArray(a) && a.length) state.wordbank = a; }
+    const n = parseInt(localStorage.getItem(LS.wpr), 10);
+    if (n >= 2) state.wordsPerRound = n;
+    const m = localStorage.getItem(LS.mode);
+    if (m && MODES[m]) state.mode = m;
+  } catch (e) { /* ignore corrupt storage */ }
+}
+function save() {
+  try {
+    localStorage.setItem(LS.players, JSON.stringify(state.players));
+    localStorage.setItem(LS.wb, JSON.stringify(state.wordbank));
+    localStorage.setItem(LS.wpr, String(state.wordsPerRound));
+    localStorage.setItem(LS.mode, state.mode);
+  } catch (e) { /* storage may be unavailable */ }
+}
+
+/* ---------- game logic ---------- */
+
+function newGame() {
+  const players = state.players;
+
+  // Teams
+  const shuffled = shuffle(players);
+  const half = Math.ceil(shuffled.length / 2);
+  state.teams = [shuffled.slice(0, half), shuffled.slice(half)];
+  state.assign = {};
+  state.teams.forEach((team, i) => team.forEach(n => { state.assign[n] = i; }));
+
+  // Public pool for the round
+  const picked = shuffle(state.wordbank).slice(0, state.wordsPerRound);
+  state.roundWords = picked.slice().sort();
+
+  // Deal roles out of the pool without replacement
+  const pool = shuffle(picked);
+  let i = 0;
+  state.teamWords = [pool[i++], pool[i++]];
+  state.universalWord = state.mode === 'hard' ? pool[i++] : null;
+  state.privateWords = {};
+  if (MODES[state.mode].perPlayer > 1) {
+    for (const n of players) state.privateWords[n] = pool[i++];
+  }
+
+  // Each player's hand, order randomised so the roles stay hidden
+  state.playerWords = {};
+  for (const n of players) {
+    const hand = [state.teamWords[state.assign[n]]];
+    if (state.privateWords[n]) hand.push(state.privateWords[n]);
+    if (state.universalWord) hand.push(state.universalWord);
+    state.playerWords[n] = shuffle(hand);
+  }
+
+  state.viewed = new Set();
+  state.round += 1;
+  renderGame();
+}
+
+/* ---------- rendering ---------- */
+
+function setSeg(segId, mode) {
+  for (const b of $(segId).querySelectorAll('button')) {
+    b.classList.toggle('active', b.dataset.mode === mode);
+  }
+}
+
+function renderSetup() {
+  $('namesInput').value = state.players.join(', ');
+  $('wprInput').value = state.wordsPerRound;
+  $('wbInput').value = state.wordbank.join('\n');
+  $('wbCount').textContent = state.wordbank.length;
+  setSeg('modeSeg', state.mode);
+  $('modeDesc').textContent = MODES[state.mode].desc;
+  updateSetupCount();
+}
+
+function updateSetupCount() {
+  const { names } = parseNames($('namesInput').value);
+  const n = names.length;
+  const need = minWords(state.mode, Math.max(n, 2));
+  $('minNote').textContent = '— minimum ' + need + (n ? ' for ' + n + ' players' : '');
+  if (!n) { $('setupCount').textContent = ''; return; }
+  const a = Math.ceil(n / 2);
+  $('setupCount').textContent = n + ' player' + (n === 1 ? '' : 's') + ' — teams of ' + a + ' and ' + (n - a);
+}
+
+function renderGame() {
+  const mode = MODES[state.mode];
+  $('roundNo').textContent = state.round;
+  $('poolNote').textContent = state.roundWords.length + ' of ' + state.wordbank.length + ' words';
+  $('publicNote').textContent = mode.publicNote;
+  $('gameModeNote').textContent = mode.label + ' — ' + mode.perPlayer + ' word' + (mode.perPlayer === 1 ? '' : 's') + ' each';
+  setSeg('gameModeSeg', state.mode);
+
+  const pw = $('publicWords');
+  pw.innerHTML = '';
+  for (const w of state.roundWords) {
+    const d = document.createElement('div');
+    d.className = 'word';
+    d.textContent = w;
+    pw.appendChild(d);
+  }
+
+  const grid = $('playerGrid');
+  grid.innerHTML = '';
+  for (const name of state.players) {
+    const b = document.createElement('button');
+    b.className = 'player' + (state.viewed.has(name) ? ' seen' : '');
+    const tick = document.createElement('span');
+    tick.className = 'tick';
+    tick.textContent = state.viewed.has(name) ? '\u2713' : '';
+    b.appendChild(tick);
+    b.appendChild(document.createTextNode(name));
+    b.addEventListener('click', () => askConfirm(name));
+    grid.appendChild(b);
+  }
+
+  const seen = state.viewed.size, total = state.players.length;
+  const plural = mode.perPlayer === 1 ? 'word' : 'words';
+  const vc = $('viewCount');
+  vc.textContent = (seen === total && total > 0)
+    ? 'Everyone has seen their ' + plural
+    : seen + ' of ' + total + ' have looked';
+  vc.className = 'counter' + (seen === total && total > 0 ? ' done-note' : '');
+}
+
+/* ---------- private reveal ---------- */
+
+let pending = null, timerId = null;
+
+function askConfirm(name) {
+  pending = name;
+  $('cfName').textContent = name;
+  $('cfShow').textContent = MODES[state.mode].perPlayer === 1 ? 'Show my word' : 'Show my words';
+  $('ovConfirm').classList.add('show');
+}
+
+function closeConfirm() { pending = null; $('ovConfirm').classList.remove('show'); }
+
+function showWord() {
+  const name = pending;
+  if (!name) return;
+  $('ovConfirm').classList.remove('show');
+  $('wdName').textContent = name;
+
+  const hand = state.playerWords[name] || [];
+  const box = $('wdWords');
+  box.className = 'wordstack n' + hand.length;
+  box.innerHTML = '';
+  for (const w of hand) {
+    const d = document.createElement('div');
+    d.textContent = w;
+    box.appendChild(d);
+  }
+  $('wdExplain').textContent = MODES[state.mode].explain;
+  $('ovWord').classList.add('show');
+
+  let left = REVEAL_SECONDS;
+  const bar = $('wdBar'), cd = $('wdCountdown');
+  bar.style.transition = 'none';
+  bar.style.width = '100%';
+  cd.textContent = 'Hides automatically in ' + left + 's';
+  requestAnimationFrame(() => {
+    bar.style.transition = 'width ' + REVEAL_SECONDS + 's linear';
+    bar.style.width = '0%';
+  });
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    left -= 1;
+    cd.textContent = 'Hides automatically in ' + left + 's';
+    if (left <= 0) hideWord();
+  }, 1000);
+}
+
+function hideWord() {
+  clearInterval(timerId);
+  timerId = null;
+  $('ovWord').classList.remove('show');
+  $('wdWords').innerHTML = '';
+  if (pending) { state.viewed.add(pending); pending = null; }
+  renderGame();
+}
+
+/* ---------- full reveal ---------- */
+
+function openReveal() {
+  $('rvTitle').textContent = 'Reveal teams?';
+  $('rvConfirmBody').hidden = false;
+  $('rvBody').hidden = true;
+  $('rvFoot').hidden = true;
+  $('ovReveal').classList.add('show');
+}
+function closeReveal() { $('ovReveal').classList.remove('show'); }
+
+function doReveal() {
+  $('rvTitle').textContent = 'Round ' + state.round + ' \u2014 ' + MODES[state.mode].label;
+  $('rvConfirmBody').hidden = true;
+  const body = $('rvBody');
+  body.hidden = false;
+  body.innerHTML = '';
+
+  state.teams.forEach((team, i) => {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const w = document.createElement('div');
+    w.className = 'tw';
+    w.textContent = state.teamWords[i];
+    const m = document.createElement('div');
+    m.className = 'tm';
+    m.textContent = team.slice().sort().join(' \u00b7 ') || '(nobody)';
+    d.appendChild(w); d.appendChild(m);
+    body.appendChild(d);
+  });
+
+  if (state.universalWord) {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const w = document.createElement('div');
+    w.className = 'tw';
+    w.style.color = 'var(--warn)';
+    w.textContent = state.universalWord;
+    const m = document.createElement('div');
+    m.className = 'tm';
+    m.textContent = 'universal \u2014 held by everybody';
+    d.appendChild(w); d.appendChild(m);
+    body.appendChild(d);
+  }
+
+  const privs = Object.keys(state.privateWords);
+  if (privs.length) {
+    const d = document.createElement('div');
+    d.className = 'teamblock';
+    const h = document.createElement('div');
+    h.className = 'tm';
+    h.style.marginTop = '0';
+    h.textContent = 'private words';
+    d.appendChild(h);
+    const t = document.createElement('div');
+    t.className = 'privtable';
+    for (const n of state.players) {
+      const r = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = n;
+      const s = document.createElement('span');
+      s.textContent = state.privateWords[n];
+      r.appendChild(b); r.appendChild(s);
+      t.appendChild(r);
+    }
+    d.appendChild(t);
+    body.appendChild(d);
+  }
+
+  const used = new Set([state.teamWords[0], state.teamWords[1], state.universalWord]
+    .concat(Object.values(state.privateWords)).filter(Boolean));
+  const decoys = state.roundWords.filter(w => !used.has(w));
+  const dn = document.createElement('div');
+  dn.className = 'footnote';
+  dn.style.textAlign = 'left';
+  dn.textContent = 'Unused decoys: ' + (decoys.join(', ') || 'none');
+  body.appendChild(dn);
+
+  $('rvFoot').hidden = false;
+}
+
+/* ---------- validation + wiring ---------- */
+
+function validate(names, wpr, mode, msgEl) {
+  const need = minWords(mode, names.length);
+  if (names.length < 2) return 'Enter at least 2 players.';
+  if (!(wpr >= 2)) return 'Words per round must be at least 2.';
+  if (wpr < need) {
+    return MODES[mode].label + ' mode with ' + names.length + ' players needs at least ' +
+           need + ' public words (2 team' +
+           (mode !== 'simple' ? ' + ' + names.length + ' private' : '') +
+           (mode === 'hard' ? ' + 1 universal' : '') + '). You set ' + wpr + '.';
+  }
+  if (wpr > state.wordbank.length) {
+    return 'Wordbank only has ' + state.wordbank.length + ' words — add more or lower words per round.';
+  }
+  return null;
+}
+
+$('namesInput').addEventListener('input', updateSetupCount);
+
+for (const b of $('modeSeg').querySelectorAll('button')) {
+  b.addEventListener('click', () => {
+    state.mode = b.dataset.mode;
+    setSeg('modeSeg', state.mode);
+    $('modeDesc').textContent = MODES[state.mode].desc;
+    const { names } = parseNames($('namesInput').value);
+    const need = minWords(state.mode, Math.max(names.length, 2));
+    if (parseInt($('wprInput').value, 10) < need) $('wprInput').value = need;
+    updateSetupCount();
+    save();
+  });
+}
+
+// Switching mode mid-session re-deals immediately with the same roster.
+for (const b of $('gameModeSeg').querySelectorAll('button')) {
+  b.addEventListener('click', () => {
+    const mode = b.dataset.mode;
+    const msg = $('gameMsg');
+    hideMsg(msg);
+    const need = minWords(mode, state.players.length);
+    let wpr = state.wordsPerRound;
+    if (wpr < need) {
+      if (need > state.wordbank.length) {
+        return showMsg(msg, MODES[mode].label + ' mode needs ' + need +
+          ' words but the wordbank only has ' + state.wordbank.length + '.');
+      }
+      wpr = need;
+      showMsg(msg, 'Raised words per round to ' + need + ' for ' + MODES[mode].label + ' mode.', 'warn');
+    }
+    state.mode = mode;
+    state.wordsPerRound = wpr;
+    save();
+    newGame();
+    window.scrollTo(0, 0);
+  });
+}
+
+$('startBtn').addEventListener('click', () => {
+  const msg = $('setupMsg');
+  hideMsg(msg);
+  const { names, bad, dupes } = parseNames($('namesInput').value);
+  const wpr = parseInt($('wprInput').value, 10);
+
+  if (bad.length) return showMsg(msg, 'Not valid initials (letters/digits, up to 6 characters): ' + bad.join(', '));
+  if (dupes.length) return showMsg(msg, 'Duplicate initials — every player needs a unique tag: ' + dupes.join(', '));
+
+  const err = validate(names, wpr, state.mode, msg);
+  if (err) return showMsg(msg, err);
+
+  state.players = names;
+  state.wordsPerRound = wpr;
+  state.round = 0;
+  save();
+
+  hideMsg($('gameMsg'));
+  if (names.length % 2 === 1) {
+    showMsg($('gameMsg'), 'Odd number of players — teams are ' +
+      Math.ceil(names.length / 2) + ' vs ' + Math.floor(names.length / 2) + '.', 'warn');
+  }
+
+  newGame();
+  $('setup').hidden = true;
+  $('game').hidden = false;
+  window.scrollTo(0, 0);
+});
+
+$('newGameBtn').addEventListener('click', () => { newGame(); window.scrollTo(0, 0); });
+
+$('editBtn').addEventListener('click', () => {
+  $('game').hidden = true;
+  $('setup').hidden = false;
+  renderSetup();
+});
+
+$('revealBtn').addEventListener('click', openReveal);
+$('rvYes').addEventListener('click', doReveal);
+$('rvCancel').addEventListener('click', closeReveal);
+$('rvClose').addEventListener('click', closeReveal);
+$('rvNew').addEventListener('click', () => { closeReveal(); newGame(); window.scrollTo(0, 0); });
+
+$('cfShow').addEventListener('click', showWord);
+$('cfCancel').addEventListener('click', closeConfirm);
+$('wdDone').addEventListener('click', hideWord);
+
+$('wbSave').addEventListener('click', () => {
+  const words = parseWordbank($('wbInput').value);
+  if (words.length < 2) { alert('Wordbank needs at least 2 words.'); return; }
+  state.wordbank = words;
+  $('wbCount').textContent = words.length;
+  $('wbInput').value = words.join('\n');
+  save();
+});
+
+$('wbReset').addEventListener('click', () => {
+  state.wordbank = DEFAULT_WORDBANK.slice();
+  $('wbInput').value = state.wordbank.join('\n');
+  $('wbCount').textContent = state.wordbank.length;
+  save();
+});
+
+$('wbFile').addEventListener('change', ev => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const words = parseWordbank(String(reader.result));
+    if (words.length < 2) { alert('That file had fewer than 2 usable words.'); return; }
+    state.wordbank = words;
+    $('wbInput').value = words.join('\n');
+    $('wbCount').textContent = words.length;
+    save();
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('ovWord').classList.contains('show')) hideWord();
+  else if ($('ovConfirm').classList.contains('show')) closeConfirm();
+  else if ($('ovReveal').classList.contains('show')) closeReveal();
+});
+
+load();
+renderSetup();
+</script>
+</body>
+</html>

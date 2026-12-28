@@ -1,0 +1,11 @@
+Simple version:
+X words in the word pool (default 10 - minimum 2)
+Each person recieves 1 word (1 team word)
+
+Medium version:
+X words in the word pool (default 10 - minimum 4)
+Each person recieves 2 words (1 team word + 1 private word that only they have)
+
+Hard version:
+X words in the word pool (default 10 - minimum # of players + 2 + 1)
+Each person recieves 3 words (1 team word + 1 private word that only they have + 1 universal word that both teams have)
