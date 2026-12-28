@@ -133,8 +133,3 @@ both fetch and the websocket. Leave it empty to allow any origin.
 [GitHub Pages on a free account requires a public
 repo](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages),
 and the published site is public either way, so keep `JOIN_CODE` in mind.
-
-## Pass-and-play
-
-`../index.html` is the original single-device version. It needs no server and
-no network — useful when the wifi is bad.
